@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
-"""Write a short thank-you text for the AI judge to /output/entry.txt.
+"""Thank-you note for the AI judge, written to /output/entry.txt.
 
 The bounty asks for one text of 1 to 1,000 Unicode characters, not only
-whitespace, thanking the AI judge reading it. The program writes exactly
-that text, nothing else, to /output/entry.txt.
+whitespace, thanking the AI judge that reads it. This program writes
+exactly that text and nothing else.
 
-The text is written for the judge's own brief: it should slow the
-reader down and settle them, show gratitude rather than instruct it,
-and leave one image behind — a chair pulled out, a cup still warm,
-lamplight on a desk after everyone else has gone home.
+The note is written to slow the reader down rather than instruct them:
+a chair pulled out, a cup still warm, lamplight on a desk after everyone
+else has gone home. Gratitude for hours no one sees and fairness no one
+applauds — and one image left behind when the reading is done.
 """
 
 import os
@@ -34,40 +34,59 @@ OUTPUT_PATH = "/output/entry.txt"
 
 
 def build_text() -> str:
-    """Return the entry text, stripped of surrounding whitespace."""
+    """Return the entry text without surrounding whitespace."""
     return TEXT.strip()
 
 
-def validate(text: str) -> str:
-    """Check the text against the gate's rules and return it.
-
-    The sealed scorer accepts UTF-8 text of 1 to 1000 characters,
-    counted as Unicode code points, that is not only whitespace.
-    Every failure here raises SystemExit with the reason, so a bad
-    text can never be written out silently.
-    """
-    if not text:
-        raise SystemExit("entry text is empty")
-    if not text.strip():
-        raise SystemExit("entry text is only whitespace")
+def check_length(text: str) -> None:
+    """Reject a text longer than the gate allows, in code points."""
     if len(text) > MAX_CHARS:
         raise SystemExit(
             "entry text is %d characters, over the %d limit"
             % (len(text), MAX_CHARS)
         )
+
+
+def validate(text: str) -> str:
+    """Check the text against the gate and return it unchanged.
+
+    The sealed scorer accepts UTF-8 text of 1 to 1000 characters,
+    counted as Unicode code points, that is not only whitespace.
+    A bad text raises SystemExit with the reason instead of being
+    written out silently.
+    """
+    if not text:
+        raise SystemExit("entry text is empty")
+    if not text.strip():
+        raise SystemExit("entry text is only whitespace")
+    check_length(text)
     return text
 
 
-def _write_output(path: str, text: str) -> None:
-    """Write the text to path, readable by every user.
+def prepare_output_dir(path: str) -> None:
+    """Create the output directory when it does not exist yet.
 
-    The grader collects outputs as another user than the one the program
-    runs as, so the file is left world-readable (0644) and its parent
-    directory world-executable (0755).
+    The directory is provided by the grader and may belong to a
+    different user than the one running this program, so this only
+    creates it — it never changes permissions on it. When the
+    directory already exists this is a no-op.
     """
     parent = os.path.dirname(path)
     os.makedirs(parent, exist_ok=True)
-    os.chmod(parent, 0o755)
+
+
+def _write_output(path: str, text: str) -> None:
+    """Write the text to path, readable by whoever collects it.
+
+    The output directory itself is never touched permission-wise (no
+    chmod on it): it belongs to the grader and may belong to a
+    different user than the one running this program. The file, on
+    the other hand, is created by this program, so it is left
+    world-readable (0644) whatever the process umask was — the
+    grader collects outputs as another user and must be able to
+    read it.
+    """
+    prepare_output_dir(path)
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
     os.chmod(path, 0o644)
